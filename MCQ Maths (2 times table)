@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2 Times Table Dash!</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&family=Nunito:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #f0fdf4; /* Light green background */
+            background-image: radial-gradient(#bbf7d0 2px, transparent 2px);
+            background-size: 30px 30px;
+        }
+
+        h1, h2, h3, .comic-text {
+            font-family: 'Comic Neue', cursive;
+        }
+
+        /* Animations for correct/wrong feedback */
+        .pop-correct {
+            animation: popCorrect 0.4s ease-out forwards;
+            background-color: #22c55e !important; /* Green-500 */
+            color: white !important;
+            border-color: #16a34a !important;
+        }
+
+        .shake-wrong {
+            animation: shakeWrong 0.4s ease-in-out forwards;
+            background-color: #ef4444 !important; /* Red-500 */
+            color: white !important;
+            border-color: #dc2626 !important;
+        }
+
+        @keyframes popCorrect {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes shakeWrong {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            50% { transform: translateX(8px); }
+            75% { transform: translateX(-8px); }
+        }
+
+        .floating-bonus {
+            position: absolute;
+            animation: floatUp 1s ease-out forwards;
+            pointer-events: none;
+            color: #f59e0b;
+            font-weight: 900;
+            font-size: 1.5rem;
+            z-index: 50;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-40px) scale(1.2); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Main Game Container -->
+    <div id="app" class="bg-white rounded-3xl shadow-xl w-full max-w-md overflow-hidden relative border-4 border-green-400">
+        
+        <!-- ================= LOGIN SCREEN ================= -->
+        <div id="login-screen" class="p-8 text-center flex flex-col items-center justify-center min-h-[500px]">
+            <div class="text-6xl mb-4">🚀</div>
+            <h1 class="text-4xl text-green-600 mb-2 leading-tight">2 Times Table<br>Dash!</h1>
+            <p class="text-gray-500 mb-8 font-bold">How many can you solve in 60 seconds?</p>
+            
+            <input type="text" id="player-name" placeholder="Enter your name" 
+                   class="w-full px-6 py-4 rounded-2xl border-2 border-gray-200 text-xl text-center mb-6 focus:outline-none focus:border-green-500 focus:ring-4 focus:ring-green-100 transition-all">
+            
+            <button id="start-btn" 
+                    class="w-full bg-green-500 hover:bg-green-600 text-white text-2xl py-4 rounded-2xl shadow-[0_6px_0_#16a34a] active:shadow-[0_0px_0_#16a34a] active:translate-y-[6px] transition-all font-bold comic-text">
+                Start Game!
+            </button>
+            <p id="auth-status" class="text-sm text-gray-400 mt-6"></p>
+        </div>
+
+        <!-- ================= GAME SCREEN ================= -->
+        <div id="game-screen" class="hidden flex flex-col h-full min-h-[500px]">
+            <!-- Header Status -->
+            <div class="bg-green-500 text-white p-4 flex justify-between items-center rounded-b-3xl shadow-md">
+                <div class="text-center">
+                    <div class="text-xs font-bold uppercase opacity-80">Score</div>
+                    <div id="score-display" class="text-2xl font-black comic-text">0</div>
+                </div>
+                <div class="text-center flex flex-col items-center">
+                    <div class="text-xs font-bold uppercase opacity-80">Time</div>
+                    <div id="time-display" class="text-3xl font-black comic-text bg-white text-green-600 px-4 py-1 rounded-full shadow-inner">60</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-xs font-bold uppercase opacity-80">Streak</div>
+                    <div id="streak-display" class="text-2xl font-black comic-text text-yellow-300">0 🔥</div>
+                </div>
+            </div>
+
+            <!-- Question Area -->
+            <div class="flex-grow flex flex-col items-center justify-center p-6 relative" id="question-container">
+                <h2 class="text-gray-400 font-bold text-lg mb-2">What is</h2>
+                <div id="question-text" class="text-6xl font-black text-gray-800 comic-text mb-8">2 x 4</div>
+                
+                <!-- Options Grid -->
+                <div id="options-grid" class="grid grid-cols-2 gap-4 w-full">
+                    <!-- Buttons generated by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= REVIEW SCREEN ================= -->
+        <div id="review-screen" class="hidden flex flex-col h-full min-h-[500px] p-6 text-center justify-center">
+            <h2 class="text-3xl text-orange-500 font-bold comic-text mb-2">Let's Review! 🧐</h2>
+            <p class="text-gray-600 mb-6 font-bold">Try again using the picture hint.</p>
+            
+            <div class="bg-orange-50 rounded-2xl p-6 border-2 border-orange-200 w-full mb-6">
+                <h3 id="review-question" class="text-4xl font-black text-gray-800 comic-text mb-4">2 x 4</h3>
+                <div id="review-hint" class="flex flex-col items-center gap-2 mb-4">
+                    <!-- Hint injected here -->
+                </div>
+            </div>
+
+            <div id="review-options" class="grid grid-cols-2 gap-4 w-full">
+                <!-- Review buttons here -->
+            </div>
+        </div>
+
+        <!-- ================= LEADERBOARD SCREEN ================= -->
+        <div id="end-screen" class="hidden flex flex-col h-full min-h-[500px] p-6 text-center">
+            <h2 class="text-4xl text-green-600 font-bold comic-text mt-4 mb-2">Time's Up! ⏰</h2>
+            
+            <div class="bg-green-50 rounded-2xl p-6 border-2 border-green-200 my-4">
+                <p class="text-gray-500 font-bold uppercase text-sm">Final Score</p>
+                <p id="final-score" class="text-6xl font-black text-green-600 comic-text">0</p>
+            </div>
+
+            <div id="firebase-status" class="text-sm font-bold mb-4 text-gray-500">Saving score...</div>
+
+            <!-- Leaderboard List -->
+            <div class="flex-grow bg-white border-2 border-gray-100 rounded-2xl overflow-hidden flex flex-col shadow-sm mb-6">
+                <div class="bg-gray-100 p-3 text-gray-600 font-black comic-text border-b-2 border-gray-200">
+                    🏆 Top 10 Leaderboard
+                </div>
+                <div id="leaderboard-list" class="flex-grow overflow-y-auto p-0 max-h-48 text-left">
+                    <!-- Leaderboard items injected here -->
+                </div>
+            </div>
+
+            <button id="play-again-btn" 
+                    class="w-full bg-blue-500 hover:bg-blue-600 text-white text-xl py-4 rounded-2xl shadow-[0_6px_0_#2563eb] active:shadow-[0_0px_0_#2563eb] active:translate-y-[6px] transition-all font-bold comic-text">
+                Play Again!
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Firebase SDK Imports & Game Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =====================================================================
+        // 🔥 PASTE YOUR FIREBASE CONFIG HERE 🔥
+        // Replace the empty strings with your actual Firebase project settings.
+        // =====================================================================
+        const myFirebaseConfig = {
+            apiKey: "",
+            authDomain: "",
+            projectId: "",
+            storageBucket: "",
+            messagingSenderId: "",
+            appId: ""
+        };
+        // =====================================================================
+
+        // System setup to handle both your specific Netlify config and the platform preview environment safely
+        const firebaseConfig = myFirebaseConfig.apiKey ? myFirebaseConfig : (typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null);
+        const platformAppId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        
+        let app, auth, db, leaderboardCollectionRef, isFirebaseReady = false;
+
+        try {
+            if (firebaseConfig) {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                
+                // CRITICAL RULE: If using platform environment without your own config, we use isolated paths.
+                // If using your own config (Netlify), we use the root 'leaderboard' collection as requested.
+                if (myFirebaseConfig.apiKey) {
+                    leaderboardCollectionRef = collection(db, "leaderboard");
+                } else {
+                    leaderboardCollectionRef = collection(db, "artifacts", platformAppId, "public", "data", "leaderboard");
+                }
+
+                // Authenticate before allowing database access
+                const initAuth = async () => {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token && !myFirebaseConfig.apiKey) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                };
+                
+                initAuth().then(() => {
+                    isFirebaseReady = true;
+                    document.getElementById('auth-status').innerText = "✅ Connected to Leaderboard";
+                }).catch(e => {
+                    console.error("Auth Error:", e);
+                    document.getElementById('auth-status').innerText = "⚠️ Playing offline (Leaderboard disabled)";
+                });
+
+            } else {
+                document.getElementById('auth-status').innerText = "⚠️ Firebase config missing. Playing offline.";
+            }
+        } catch (error) {
+            console.error("Firebase Init Error:", error);
+            document.getElementById('auth-status').innerText = "⚠️ Error connecting to server. Playing offline.";
+        }
+
+
+        // ================= GAME STATE AND LOGIC =================
+        let playerName = "";
+        let score = 0;
+        let streak = 0;
+        let timeLeft = 60;
+        let timerInterval = null;
+        let currentMultiplier = 0;
+        let currentAnswer = 0;
+        let wrongQuestions = []; // Stores objects: { multiplier, answer, options }
+        let currentReviewIndex = 0;
+        let isProcessingClick = false;
+
+        // DOM Elements
+        const screens = {
+            login: document.getElementById('login-screen'),
+            game: document.getElementById('game-screen'),
+            review: document.getElementById('review-screen'),
+            end: document.getElementById('end-screen')
+        };
+        const displays = {
+            score: document.getElementById('score-display'),
+            time: document.getElementById('time-display'),
+            streak: document.getElementById('streak-display'),
+            questionText: document.getElementById('question-text'),
+            optionsGrid: document.getElementById('options-grid')
+        };
+
+        // Utility: Hide all screens, show specific one
+        function showScreen(screenName) {
+            Object.values(screens).forEach(s => s.classList.add('hidden'));
+            screens[screenName].classList.remove('hidden');
+        }
+
+        // --- GAME FLOW FUNCTIONS ---
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('play-again-btn').addEventListener('click', () => showScreen('login'));
+
+        function startGame() {
+            const nameInput = document.getElementById('player-name').value.trim();
+            if (!nameInput) {
+                // simple visual shake for empty name
+                const inputEl = document.getElementById('player-name');
+                inputEl.classList.add('border-red-500', 'shake-wrong');
+                setTimeout(() => inputEl.classList.remove('border-red-500', 'shake-wrong'), 400);
+                return;
+            }
+            
+            playerName = nameInput;
+            score = 0;
+            streak = 0;
+            timeLeft = 60;
+            wrongQuestions = [];
+            isProcessingClick = false;
+            
+            updateHeaderUI();
+            showScreen('game');
+            generateQuestion();
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                displays.time.innerText = timeLeft;
+                if (timeLeft <= 10) displays.time.classList.add('text-red-600');
+                else displays.time.classList.remove('text-red-600');
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeUp();
+                }
+            }, 1000);
+        }
+
+        function updateHeaderUI() {
+            displays.score.innerText = score;
+            displays.streak.innerText = streak > 0 ? `${streak} 🔥` : `0`;
+            displays.time.innerText = timeLeft;
+        }
+
+        function generateQuestion() {
+            // Factor from 1 to 10
+            currentMultiplier = Math.floor(Math.random() * 10) + 1;
+            currentAnswer = 2 * currentMultiplier;
+            displays.questionText.innerText = `2 x ${currentMultiplier}`;
+            
+            // Generate plausible distractors (options)
+            let options = new Set([currentAnswer]);
+            while(options.size < 4) {
+                // Generate numbers between 2 and 24 that are preferably even
+                let wrong = (Math.floor(Math.random() * 12) + 1) * 2;
+                options.add(wrong);
+            }
+            
+            // Shuffle array
+            let optionsArray = Array.from(options).sort(() => Math.random() - 0.5);
+            
+            renderOptions(optionsArray, handleOptionClick);
+        }
+
+        function renderOptions(optionsArray, clickHandler, containerId = 'options-grid') {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            
+            optionsArray.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "bg-white border-4 border-gray-200 text-gray-700 text-3xl font-black py-6 rounded-2xl shadow-sm hover:border-green-400 hover:bg-green-50 transition-all comic-text";
+                btn.innerText = opt;
+                btn.onclick = (e) => clickHandler(opt, btn, e);
+                container.appendChild(btn);
+            });
+        }
+
+        function showFloatingBonus(x, y, bonus) {
+            const container = document.getElementById('question-container');
+            const el = document.createElement('div');
+            el.className = 'floating-bonus';
+            el.innerText = `+${10 + bonus}!`;
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 1000);
+        }
+
+        function handleOptionClick(selected, btnElement, event) {
+            if (isProcessingClick) return;
+            isProcessingClick = true;
+
+            const isCorrect = (selected === currentAnswer);
+
+            if (isCorrect) {
+                btnElement.classList.add('pop-correct');
+                
+                // Calculate Bonus
+                let bonus = 0;
+                if (streak > 0) bonus = streak * 5; // e.g. streak 1=+5, streak 2=+10
+                score += 10 + bonus;
+                streak++;
+                
+                // Visuals
+                updateHeaderUI();
+                const rect = btnElement.getBoundingClientRect();
+                const containerRect = document.getElementById('question-container').getBoundingClientRect();
+                showFloatingBonus(rect.left - containerRect.left + 20, rect.top - containerRect.top, bonus);
+
+            } else {
+                btnElement.classList.add('shake-wrong');
+                streak = 0;
+                updateHeaderUI();
+                
+                // Save for review mode
+                wrongQuestions.push({
+                    multiplier: currentMultiplier,
+                    answer: currentAnswer,
+                    options: Array.from(document.getElementById('options-grid').children).map(b => parseInt(b.innerText))
+                });
+            }
+
+            // Short delay before next question
+            setTimeout(() => {
+                isProcessingClick = false;
+                if (timeLeft > 0) generateQuestion();
+            }, 500);
+        }
+
+        // --- TIME UP & REVIEW PHASE ---
+
+        function handleTimeUp() {
+            if (wrongQuestions.length > 0) {
+                currentReviewIndex = 0;
+                showScreen('review');
+                loadReviewQuestion();
+            } else {
+                finishGame();
+            }
+        }
+
+        function loadReviewQuestion() {
+            isProcessingClick = false;
+            const q = wrongQuestions[currentReviewIndex];
+            currentAnswer = q.answer;
+            currentMultiplier = q.multiplier;
+            
+            document.getElementById('review-question').innerText = `2 x ${q.multiplier} = ?`;
+            
+            // Build pictorial hint (e.g. 2 rows of apples)
+            let hintHTML = '';
+            for(let row = 0; row < 2; row++) {
+                hintHTML += `<div class="flex gap-2">`;
+                for(let col = 0; col < q.multiplier; col++) {
+                    hintHTML += `<span class="text-3xl drop-shadow-sm">🍎</span>`;
+                }
+                hintHTML += `</div>`;
+            }
+            hintHTML += `<p class="text-sm font-bold text-gray-500 mt-3">Count 2 groups of ${q.multiplier} apples!</p>`;
+            document.getElementById('review-hint').innerHTML = hintHTML;
+
+            renderOptions(q.options, handleReviewClick, 'review-options');
+        }
+
+        function handleReviewClick(selected, btnElement) {
+            if (isProcessingClick) return;
+            
+            if (selected === currentAnswer) {
+                isProcessingClick = true;
+                btnElement.classList.add('pop-correct');
+                
+                setTimeout(() => {
+                    currentReviewIndex++;
+                    if (currentReviewIndex < wrongQuestions.length) {
+                        loadReviewQuestion();
+                    } else {
+                        finishGame();
+                    }
+                }, 800);
+            } else {
+                btnElement.classList.remove('shake-wrong'); // reset if clicked before
+                void btnElement.offsetWidth; // trigger reflow
+                btnElement.classList.add('shake-wrong');
+            }
+        }
+
+        // --- END GAME & FIREBASE LOGIC ---
+
+        async function finishGame() {
+            showScreen('end');
+            document.getElementById('final-score').innerText = score;
+            
+            const fbStatus = document.getElementById('firebase-status');
+            
+            if (!isFirebaseReady) {
+                fbStatus.innerText = "Firebase not connected. Leaderboard unavailable.";
+                fbStatus.className = "text-sm font-bold mb-4 text-orange-500";
+                return;
+            }
+
+            try {
+                // 1. Save Player Score
+                fbStatus.innerText = "Saving score...";
+                fbStatus.className = "text-sm font-bold mb-4 text-blue-500";
+                
+                await addDoc(leaderboardCollectionRef, {
+                    playerName: playerName,
+                    score: score,
+                    createdAt: serverTimestamp()
+                });
+
+                // 2. Fetch Leaderboard
+                // Mandatory Rule: No complex queries (orderBy/limit) in the API call. Sort in memory.
+                fbStatus.innerText = "Loading leaderboard...";
+                const snapshot = await getDocs(leaderboardCollectionRef);
+                
+                let allScores = [];
+                snapshot.forEach(doc => {
+                    allScores.push(doc.data());
+                });
+
+                // 3. Sort and filter Top 10 in memory
+                allScores.sort((a, b) => b.score - a.score);
+                const top10 = allScores.slice(0, 10);
+                
+                renderLeaderboard(top10);
+                fbStatus.innerText = "Score saved! 🎉";
+                fbStatus.className = "text-sm font-bold mb-4 text-green-500";
+                
+            } catch (error) {
+                console.error("Firestore Error:", error);
+                fbStatus.innerText = "Oops! Could not load the leaderboard.";
+                fbStatus.className = "text-sm font-bold mb-4 text-red-500";
+            }
+        }
+
+        function renderLeaderboard(scores) {
+            const listEl = document.getElementById('leaderboard-list');
+            listEl.innerHTML = '';
+            
+            if (scores.length === 0) {
+                listEl.innerHTML = '<div class="p-4 text-center text-gray-400 font-bold">No scores yet. Be the first!</div>';
+                return;
+            }
+
+            scores.forEach((s, index) => {
+                const item = document.createElement('div');
+                item.className = "flex justify-between items-center p-3 border-b border-gray-100 last:border-0";
+                
+                // Medals for top 3
+                let rankVisual = `<span class="text-gray-400 font-bold w-6 inline-block">${index + 1}.</span>`;
+                if (index === 0) rankVisual = `<span class="text-xl w-6 inline-block">🥇</span>`;
+                if (index === 1) rankVisual = `<span class="text-xl w-6 inline-block">🥈</span>`;
+                if (index === 2) rankVisual = `<span class="text-xl w-6 inline-block">🥉</span>`;
+
+                const isCurrentPlayer = (s.playerName === playerName && s.score === score);
+                const highlight = isCurrentPlayer ? 'bg-green-100 font-bold' : '';
+
+                item.innerHTML = `
+                    <div class="flex items-center gap-2 ${highlight} px-2 py-1 rounded">
+                        ${rankVisual}
+                        <span class="text-gray-700 font-bold truncate max-w-[120px]">${s.playerName}</span>
+                    </div>
+                    <div class="text-green-600 font-black comic-text">
+                        ${s.score} pts
+                    </div>
+                `;
+                listEl.appendChild(item);
+            });
+        }
+    </script>
+</body>
+</html>
